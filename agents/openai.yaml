@@ -1,4 +1,7 @@
 interface:
-  display_name: "Blockbench 硬表面物品建模"
-  short_description: "用可编辑 Cube 勾勒道具与载具的硬表面轮廓，检查共边并按材质限色烘焙。"
-  default_prompt: "用 $blockbench-hard-surface-items 按物品参考图制作可编辑的硬表面模型，核对轮廓、镂空和接缝，再按材质烘焙光影。"
+  display_name: "Blockbench 通用 Cube 建模"
+  short_description: "用可编辑 Cube 还原多视角造型，处理接缝、贴图和保形减块"
+  default_prompt: "用 $blockbench-cube-modeling 按本次要求制作可编辑的 Cube 模型，核对多视角造型和接缝。"
+
+policy:
+  allow_implicit_invocation: true
