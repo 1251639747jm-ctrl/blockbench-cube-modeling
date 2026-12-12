@@ -139,7 +139,8 @@ def audit(model, manifest):
     if tolerance <= 0:
         raise ValueError('tolerance must be positive')
     seams = manifest.get('seams')
-    if not isinstance(seams, list) or not seams:
+    if not isinstance(seams, list) or (not seams and not (manifest.get('assembly', {}).get('regions') or
+                                                         manifest.get('solid_envelopes') or manifest.get('solid_target') or manifest.get('sections'))):
         raise ValueError('at least one declared seam is required')
     cubes = geometry(model)
     result = []
@@ -177,9 +178,49 @@ def audit(model, manifest):
                        'world_edge_a': pa, 'world_edge_b': pb, 'endpoint_error': err,
                        'expected_edge_error': target if expected else None,
                        'passed_numeric': score <= tolerance})
-    return {'rotation_order': 'ZYX', 'scope': 'static declared actual Cube edges only',
+    report = {'rotation_order': 'ZYX', 'scope': 'static declared actual Cube edges only',
             'tolerance': tolerance, 'passed_numeric': all(r['passed_numeric'] for r in result),
             'seams': result, 'not_evaluated': ['visual exterior', 'undeclared seams', 'volume closure', 'textures', 'animation']}
+    if 'sections' in manifest:
+        measured = []
+        for section in manifest['sections']:
+            axes = section.get('axes', [1, 2])
+            if len(axes)!=2 or any(type(i)!=int or i not in (0,1,2) for i in axes) or axes[0]==axes[1]:
+                raise ValueError("sections.axes requires distinct local width and thickness axes")
+            expected = [number(section[k], k) for k in ('width','thickness')]
+            if min(expected)<=0 or not section['cubes']:
+                raise ValueError("Section needs positive dimensions and members")
+            for uid in section['cubes']:
+                pts = cubes[uid]['corners']
+                actual = [math.dist(pts[0],pts[1<<axis]) for axis in axes]
+                ok = all(abs(a-b)<=tolerance for a,b in zip(actual,expected))
+                measured.append(dict(section=section['id'],cube=uid,expected=expected,actual=actual,passed=ok))
+        if not measured:
+            raise ValueError("Empty section list")
+        report['sections']=measured
+        report['passed_numeric'] &= all(row['passed'] for row in measured)
+        report['scope'] += ' + declared cross sections'
+    if 'assembly' in manifest or 'solid_envelopes' in manifest or 'solid_target' in manifest:
+        from assembly_checks import check_regions, check_envelopes, check_solid_target
+        regions = {}
+        if 'assembly' in manifest:
+            layout = manifest['assembly']
+            report['assembly'] = check_regions(cubes, layout, result, tolerance)
+            regions = {r['id']:r for r in layout['regions']}
+            report['scope'] = 'declared panel boundaries, fill, and assembly interfaces'
+            report['passed_numeric'] &= report['assembly']['passed']
+        if 'solid_envelopes' in manifest:
+            report['solid'] = check_envelopes(cubes, manifest['solid_envelopes'], regions, tolerance)
+            report['scope'] += ' + complete convex-envelope containment'
+            report['passed_numeric'] &= report['solid']['passed']
+        if 'solid_target' in manifest:
+            solid_tol=number(manifest['solid_target'].get('distance_tolerance',tolerance),'solid distance tolerance')
+            if solid_tol<=0:raise ValueError('Solid distance tolerance must be positive')
+            report['whole_solid']=check_solid_target(cubes,manifest['solid_target'],solid_tol)
+            report['passed_numeric'] &= report['whole_solid']['passed']
+            report['scope'] += ' + whole reference solid difference and connectivity'
+            report['not_evaluated'].remove('volume closure')
+    return report
 
 
 def main():
@@ -190,17 +231,23 @@ def main():
     parser.add_argument('model', type=Path)
     parser.add_argument('manifest', type=Path)
     parser.add_argument('--report', type=Path, required=True)
+    parser.add_argument('--require-assembly', action='store_true', help='Require a complete panel layout and its interfaces')
+    parser.add_argument('--require-solid', action='store_true', help='Require whole reference volume, voids and connectivity verification')
     args = parser.parse_args()
     try:
         if args.report.resolve() in (args.model.resolve(), args.manifest.resolve()):
             raise ValueError('report path must differ from both input files')
         raw = args.model.read_bytes()
-        report = audit(json.loads(raw.decode('utf-8-sig')), json.loads(args.manifest.read_text(encoding='utf-8-sig')))
+        manifest = json.loads(args.manifest.read_text(encoding='utf-8-sig'))
+        if args.require_assembly and 'assembly' not in manifest:raise ValueError('Missing assembly layout')
+        if args.require_solid and not manifest.get('solid_target'):raise ValueError('Missing whole 3D reference solid_target')
+        report = audit(json.loads(raw.decode('utf-8-sig')), manifest)
         report['model'] = str(args.model.resolve())
         report['model_sha256'] = hashlib.sha256(raw).hexdigest()
+        report['manifest_sha256'] = hashlib.sha256(args.manifest.read_bytes()).hexdigest()
         args.report.parent.mkdir(parents=True, exist_ok=True)
         args.report.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding='utf-8')
-        print(json.dumps({'passed_numeric': report['passed_numeric'], 'seams': len(report['seams']),
+        print(json.dumps({'passed_numeric': report['passed_numeric'], 'scope':report['scope'],'seams': len(report['seams']),
                           'report': str(args.report.resolve())}, ensure_ascii=False))
         return 0 if report['passed_numeric'] else 1
     except (ValueError, KeyError, TypeError, OSError) as exc:

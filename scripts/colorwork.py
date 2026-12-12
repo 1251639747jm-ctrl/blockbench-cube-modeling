@@ -317,11 +317,11 @@ def verify(args):
 def main():
     if len(sys.argv)>1 and sys.argv[1] in ("pack","check-size"):
         return subprocess.run([sys.executable,str(HERE/"fixed_atlas.py"),*sys.argv[1:]]).returncode
-    commands={"doctor":"toolcheck.py","panel":"panel.py","reduce":"reduce.py","seams":"audit_shared_edges.py","native":"native.mjs"}
+    commands={"doctor":"toolcheck.py","panel":"panel.py","curve":"curve.py","reduce":"reduce.py","seams":"audit_shared_edges.py","native":"native.mjs"}
     if len(sys.argv)>1 and sys.argv[1] in commands:
         name=sys.argv[1];runtime="node" if name=="native" else sys.executable
         return subprocess.run([runtime,str(HERE/commands[name]),*sys.argv[2:]]).returncode
-    parser=argparse.ArgumentParser(description=__doc__,epilog="Other commands: doctor, panel, reduce, seams, native; see references/tools.md.")
+    parser=argparse.ArgumentParser(description=__doc__,epilog="Other commands: doctor, panel, curve, reduce, seams, native; see references/tools.md.")
     sp=parser.add_subparsers(dest="command",required=True)
     for cmd in ("prepare","bake","verify"):
         p=sp.add_parser(cmd);p.add_argument("model");p.add_argument("--density",type=float,required=True)
