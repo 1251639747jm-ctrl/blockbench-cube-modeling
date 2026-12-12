@@ -1,4 +1,4 @@
-# Blockbench 通用 Cube 建模 Skill
+# Blockbench Cube Modeling · 通用 Cube 建模 Skill
 
 面向 GPT-6.3 Astra 优化的 Blockbench / Codex 建模技能。从参考图、Mesh 或已有工程新建、还原及精修可编辑的 Cube 模型，支持硬表面道具、载具、机械外壳、人物、生物与其他复杂造型。
 
@@ -25,7 +25,7 @@ git clone https://github.com/1251639747jm-ctrl/blockbench-hard-surface-items.git
 
 也可以下载 ZIP，解压后将包含 `SKILL.md` 的目录放在 `.agents/skills/blockbench-cube-modeling/`。安装后，在 Codex 中输入 `$blockbench-cube-modeling` 即可选择技能。
 
-已有安装的使用者请将旧技能目录替换为新版，避免同时保留两个同类技能。仓库名保留原名称，技能名称已改为 `blockbench-cube-modeling`。
+已有安装的使用者请将旧技能目录替换为新版，避免同时保留两个同类技能。技能名称为 `blockbench-cube-modeling`。
 
 按需安装脚本依赖：
 
